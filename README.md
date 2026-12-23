@@ -85,3 +85,7 @@ uninstall first.
 
 EAS alternative: `eas build --platform android --profile preview` (APK) or
 `eas build --platform ios --profile preview` (needs Apple Developer account).
+
+## v1.0.1 — Jelly UI
+
+Squash-and-stretch jelly buttons/tiles, robot pop and win wave, confetti celebration, animated hearts/score, and smooth screen transitions.
