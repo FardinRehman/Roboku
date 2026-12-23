@@ -78,7 +78,7 @@ jobs:
             keytool -genkeypair -v -keystore android/app/debug.keystore \
               -storepass android -alias androiddebugkey -keypass android \
               -keyalg RSA -keysize 2048 -validity 10000 \
-              -dname "CN=Android Debug,O=Android,C=US"
+              -dname "CN=AndroidDebug,O=Android,C=US"
             echo "No keystore secret set — generated a one-off debug keystore"
           fi
 
