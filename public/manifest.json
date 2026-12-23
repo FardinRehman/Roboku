@@ -1,0 +1,14 @@
+{
+  "name": "Roboku — Robot Logic Puzzle",
+  "short_name": "Roboku",
+  "description": "IQ logic puzzle: one robot per row, column and zone; no two robots touch.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#1E1B4B",
+  "theme_color": "#1E1B4B",
+  "icons": [
+    { "src": "/icon.png", "sizes": "1024x1024", "type": "image/png", "purpose": "any" }
+  ]
+}

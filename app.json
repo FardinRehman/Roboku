@@ -1,0 +1,43 @@
+{
+  "expo": {
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#1E1B4B",
+        "foregroundImage": "./assets/android-icon-foreground.png"
+      },
+      "package": "com.tajlabs.roboku",
+      "predictiveBackGestureEnabled": false,
+      "versionCode": 1
+    },
+    "icon": "./assets/icon.png",
+    "ios": {
+      "bundleIdentifier": "com.tajlabs.roboku",
+      "supportsTablet": true,
+      "buildNumber": "1",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
+    "name": "Roboku",
+    "orientation": "portrait",
+    "scheme": "roboku",
+    "slug": "roboku",
+    "userInterfaceStyle": "automatic",
+    "version": "1.0.0",
+    "web": {
+      "bundler": "metro",
+      "favicon": "./assets/favicon.png",
+      "name": "Roboku",
+      "shortName": "Roboku",
+      "themeColor": "#1E1B4B",
+      "backgroundColor": "#1E1B4B",
+      "description": "Robot logic IQ puzzle by TAJ LABS",
+      "lang": "en"
+    },
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#1E1B4B"
+    }
+  }
+}

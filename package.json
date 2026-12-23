@@ -1,0 +1,33 @@
+{
+  "dependencies": {
+    "@expo/metro-runtime": "~58.0.1",
+    "@react-native-async-storage/async-storage": "2.2.0",
+    "expo": "~58.1.4",
+    "expo-linear-gradient": "~58.0.4",
+    "expo-status-bar": "~58.0.6",
+    "expo-system-ui": "~58.0.7",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "react-native": "0.88.2",
+    "react-native-safe-area-context": "~5.11.1",
+    "react-native-svg": "15.16.0",
+    "react-native-web": "^0.21.0"
+  },
+  "devDependencies": {
+    "@types/react": "~19.3.0",
+    "typescript": "~6.0.3"
+  },
+  "main": "node_modules/expo/AppEntry.js",
+  "name": "roboku",
+  "private": true,
+  "scripts": {
+    "android": "expo run:android",
+    "export:android": "expo export --platform android",
+    "export:web": "expo export --platform web",
+    "start": "expo start",
+    "test": "tsc src/engine.ts tests/engine.test.ts --ignoreConfig --module commonjs --target es2020 --esModuleInterop --outDir .test-build && node .test-build/tests/engine.test.js",
+    "typecheck": "tsc --noEmit",
+    "web": "expo start --web"
+  },
+  "version": "1.0.0"
+}
