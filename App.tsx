@@ -24,6 +24,17 @@ import {
 import { Robot, XMark } from './src/Robot';
 import { SaveData, defaultSave, loadSave, storeSave } from './src/storage';
 import { Theme, darkTheme, lightTheme } from './src/theme';
+import {
+  Bob,
+  Confetti,
+  JellyHeart,
+  JellyPop,
+  JellyPressable,
+  PopIn,
+  PulseOnChange,
+  ScreenIn,
+  WaveBounce,
+} from './src/jelly';
 
 // Cap system font scaling so big accessibility fonts never break the board
 // layout (lesson learned from the TAJ LABS Android font issue).
@@ -367,6 +378,7 @@ export default function App() {
       <LinearGradient colors={theme.bg} style={styles.fill}>
         <StatusBar style={dark ? 'light' : 'dark'} />
         <SafeAreaView style={styles.fill}>
+          <ScreenIn key={screen}>
           {screen === 'home' ? (
             <HomeScreen
               theme={theme}
@@ -409,6 +421,8 @@ export default function App() {
               onReveal={() => setReveal(true)}
             />
           )}
+          </ScreenIn>
+          <Confetti active={screen === 'game' && status === 'won'} />
           {showHowTo && (
             <HowToOverlay theme={theme} onClose={() => setShowHowTo(false)} />
           )}
@@ -436,7 +450,7 @@ function HomeScreen(props: {
   return (
     <ScrollView contentContainerStyle={styles.homeContent} showsVerticalScrollIndicator={false}>
       <View style={styles.heroRow}>
-        <Robot size={86} theme={theme} />
+        <Bob><Robot size={86} theme={theme} /></Bob>
         <View style={{ flex: 1, marginLeft: 14 }}>
           <T style={[styles.title, { color: theme.text }]}>Roboku</T>
           <T style={[styles.tagline, { color: theme.muted }]}>
@@ -445,19 +459,15 @@ function HomeScreen(props: {
         </View>
       </View>
 
-      {(Object.keys(DIFF_META) as Difficulty[]).map((d) => {
+      {(Object.keys(DIFF_META) as Difficulty[]).map((d, idx) => {
         const st = save.stats[d];
         return (
-          <Pressable
-            key={d}
+          <PopIn key={d} delay={idx * 90}>
+          <JellyPressable
             onPress={() => props.onPlay(d)}
-            style={({ pressed }) => [
+            style={[
               styles.glass,
-              {
-                backgroundColor: theme.surface,
-                borderColor: theme.border,
-                opacity: pressed ? 0.75 : 1,
-              },
+              { backgroundColor: theme.surface, borderColor: theme.border },
             ]}
           >
             <View style={styles.diffRow}>
@@ -476,28 +486,29 @@ function HomeScreen(props: {
                 <T style={[styles.playPillText, { color: theme.onAccent }]}>Play</T>
               </View>
             </View>
-          </Pressable>
+          </JellyPressable>
+          </PopIn>
         );
       })}
 
       <View style={styles.rowGap}>
-        <Pressable
+        <JellyPressable
           onPress={props.onHowTo}
           style={[styles.glass, styles.halfBtn, { backgroundColor: theme.surface, borderColor: theme.border }]}
         >
           <T style={[styles.btnText, { color: theme.text }]}>How to play</T>
-        </Pressable>
-        <Pressable
+        </JellyPressable>
+        <JellyPressable
           onPress={props.onToggleTheme}
           style={[styles.glass, styles.halfBtn, { backgroundColor: theme.surface, borderColor: theme.border }]}
         >
           <T style={[styles.btnText, { color: theme.text }]}>
             {props.dark ? 'Light theme' : 'Dark theme'}
           </T>
-        </Pressable>
+        </JellyPressable>
       </View>
 
-      <Pressable
+      <JellyPressable
         onPress={props.onToggleAutoMark}
         style={[styles.glass, { backgroundColor: theme.surface, borderColor: theme.border }]}
       >
@@ -512,7 +523,7 @@ function HomeScreen(props: {
             {save.autoMark ? 'ON' : 'OFF'}
           </T>
         </View>
-      </Pressable>
+      </JellyPressable>
 
       <T style={[styles.footer, { color: theme.muted }]}>
         {totalWon > 0
@@ -564,16 +575,16 @@ function GameScreen(props: {
   return (
     <ScrollView contentContainerStyle={styles.gameContent} showsVerticalScrollIndicator={false}>
       <View style={styles.gameHeader}>
-        <Pressable onPress={props.onHome} hitSlop={10}>
+        <JellyPressable onPress={props.onHome} hitSlop={10}>
           <T style={[styles.headerBtn, { color: theme.accent }]}>‹ Home</T>
-        </Pressable>
+        </JellyPressable>
         <T style={[styles.gameTitle, { color: theme.text }]}>
           Roboku · {DIFF_META[props.difficulty].label}
           {puzzle ? ` ${puzzle.size}×${puzzle.size}` : ''}
         </T>
-        <Pressable onPress={props.onHowTo} hitSlop={10}>
+        <JellyPressable onPress={props.onHowTo} hitSlop={10}>
           <T style={[styles.headerBtn, { color: theme.accent }]}>Rules</T>
-        </Pressable>
+        </JellyPressable>
       </View>
 
       <View style={[styles.glass, styles.hud, { backgroundColor: theme.surface, borderColor: theme.border }]}>
@@ -583,26 +594,31 @@ function GameScreen(props: {
         </View>
         <View style={styles.hudItem}>
           <T style={[styles.hudLabel, { color: theme.muted }]}>HEARTS</T>
-          <T style={[styles.hudValue, { color: theme.heart }]}>
-            {'♥'.repeat(Math.max(0, props.hearts))}
-            <T style={{ color: theme.muted }}>{'♥'.repeat(Math.max(0, 3 - props.hearts))}</T>
-          </T>
+          <View style={{ flexDirection: 'row', gap: 2, marginTop: 2 }}>
+            {[0, 1, 2].map((i) => (
+              <JellyHeart key={i} filled={props.hearts > i} color={theme.heart} dimColor={theme.muted} />
+            ))}
+          </View>
         </View>
         <View style={styles.hudItem}>
           <T style={[styles.hudLabel, { color: theme.muted }]}>ROBOTS</T>
-          <T style={[styles.hudValue, { color: theme.text }]}>
-            {props.placed.filter((c) => c >= 0).length}/{n}
-          </T>
+          <PulseOnChange value={props.placed.filter((c) => c >= 0).length}>
+            <T style={[styles.hudValue, { color: theme.text }]}>
+              {props.placed.filter((c) => c >= 0).length}/{n}
+            </T>
+          </PulseOnChange>
         </View>
         <View style={styles.hudItem}>
           <T style={[styles.hudLabel, { color: theme.muted }]}>SCORE</T>
-          <T style={[styles.hudValue, { color: theme.text }]}>{props.score}</T>
+          <PulseOnChange value={props.score}>
+            <T style={[styles.hudValue, { color: theme.text }]}>{props.score}</T>
+          </PulseOnChange>
         </View>
       </View>
 
       {props.generating || !puzzle ? (
         <View style={[styles.center, { height: boardSize }]}>
-          <Robot size={72} theme={theme} />
+          <Bob amount={9} duration={650}><Robot size={72} theme={theme} /></Bob>
           <ActivityIndicator color={theme.accent} style={{ marginTop: 14 }} />
           <T style={[styles.diffSub, { color: theme.muted, marginTop: 10 }]}>
             Building a fresh puzzle with one true solution…
@@ -633,8 +649,9 @@ function GameScreen(props: {
                     props.hintCell && props.hintCell[0] === i && props.hintCell[1] === j;
                   const borderW = (cond: boolean) => (cond ? 2.4 : 0.6);
                   return (
-                    <Pressable
+                    <JellyPressable
                       key={j}
+                      squash={1.7}
                       onPress={() => props.onCellPress(i, j)}
                       style={{
                         width: cell,
@@ -674,19 +691,27 @@ function GameScreen(props: {
                         />
                       )}
                       {isRobot ? (
-                        <Animated.View style={{ transform: [{ scale: props.pop }] }}>
-                          <Robot size={cell * 0.86} theme={theme} mood={props.status === 'won' ? 'win' : 'happy'} />
-                        </Animated.View>
+                        <WaveBounce active={props.status === 'won'} index={i}>
+                          <JellyPop>
+                            <Robot size={cell * 0.86} theme={theme} mood={props.status === 'won' ? 'win' : 'happy'} />
+                          </JellyPop>
+                        </WaveBounce>
                       ) : isError ? (
-                        <Robot size={cell * 0.86} theme={theme} mood="error" />
+                        <JellyPop>
+                          <Robot size={cell * 0.86} theme={theme} mood="error" />
+                        </JellyPop>
                       ) : isSolutionGhost ? (
-                        <View style={{ opacity: 0.45 }}>
-                          <Robot size={cell * 0.86} theme={theme} />
-                        </View>
+                        <PopIn delay={i * 80}>
+                          <View style={{ opacity: 0.45 }}>
+                            <Robot size={cell * 0.86} theme={theme} />
+                          </View>
+                        </PopIn>
                       ) : props.marks[i]?.[j] ? (
-                        <XMark size={cell * 0.62} color={theme.xMark} />
+                        <JellyPop>
+                          <XMark size={cell * 0.62} color={theme.xMark} />
+                        </JellyPop>
                       ) : null}
-                    </Pressable>
+                    </JellyPressable>
                   );
                 })}
               </View>
@@ -696,31 +721,36 @@ function GameScreen(props: {
       )}
 
       {props.banner && props.status === 'playing' && (
-        <View style={[styles.glass, styles.banner, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-          <T style={[styles.bannerText, { color: theme.text }]}>{props.banner}</T>
-        </View>
+        <PopIn key={props.banner} style={{ width: '100%' }}>
+          <View style={[styles.glass, styles.banner, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+            <T style={[styles.bannerText, { color: theme.text }]}>{props.banner}</T>
+          </View>
+        </PopIn>
       )}
 
       {props.status === 'won' && (
+        <PopIn style={{ width: '100%' }}>
         <View style={[styles.glass, styles.resultCard, { backgroundColor: theme.surfaceStrong, borderColor: theme.border }]}>
-          <Robot size={64} theme={theme} mood="win" />
+          <Bob amount={8} duration={520}><Robot size={64} theme={theme} mood="win" /></Bob>
           <T style={[styles.resultTitle, { color: theme.text }]}>All signals clear!</T>
           <T style={[styles.diffSub, { color: theme.muted, textAlign: 'center' }]}>
             Solved in {fmtTime(props.seconds)} · Score {props.score}
             {props.hearts === 3 ? ' · flawless, no hearts lost' : ''}
           </T>
           <View style={styles.rowGap}>
-            <Pressable onPress={props.onNew} style={[styles.primaryBtn, { backgroundColor: theme.accent }]}>
+            <JellyPressable onPress={props.onNew} style={[styles.primaryBtn, { backgroundColor: theme.accent }]}>
               <T style={[styles.btnText, { color: theme.onAccent }]}>Next puzzle</T>
-            </Pressable>
-            <Pressable onPress={props.onHome} style={[styles.glass, styles.halfBtn, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+            </JellyPressable>
+            <JellyPressable onPress={props.onHome} style={[styles.glass, styles.halfBtn, { backgroundColor: theme.surface, borderColor: theme.border }]}>
               <T style={[styles.btnText, { color: theme.text }]}>Home</T>
-            </Pressable>
+            </JellyPressable>
           </View>
         </View>
+        </PopIn>
       )}
 
       {props.status === 'lost' && (
+        <PopIn style={{ width: '100%' }}>
         <View style={[styles.glass, styles.resultCard, { backgroundColor: theme.surfaceStrong, borderColor: theme.border }]}>
           <Robot size={64} theme={theme} mood="error" />
           <T style={[styles.resultTitle, { color: theme.text }]}>Signals jammed</T>
@@ -728,25 +758,26 @@ function GameScreen(props: {
             Out of hearts. Retry this board, peek at the solution, or take a fresh one.
           </T>
           <View style={styles.rowGap}>
-            <Pressable onPress={props.onRestart} style={[styles.primaryBtn, { backgroundColor: theme.accent }]}>
+            <JellyPressable onPress={props.onRestart} style={[styles.primaryBtn, { backgroundColor: theme.accent }]}>
               <T style={[styles.btnText, { color: theme.onAccent }]}>Retry board</T>
-            </Pressable>
+            </JellyPressable>
             {!props.reveal && (
-              <Pressable onPress={props.onReveal} style={[styles.glass, styles.halfBtn, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+              <JellyPressable onPress={props.onReveal} style={[styles.glass, styles.halfBtn, { backgroundColor: theme.surface, borderColor: theme.border }]}>
                 <T style={[styles.btnText, { color: theme.text }]}>Show solution</T>
-              </Pressable>
+              </JellyPressable>
             )}
           </View>
-          <Pressable onPress={props.onNew} style={{ marginTop: 10 }}>
+          <JellyPressable onPress={props.onNew} style={{ marginTop: 10 }}>
             <T style={[styles.headerBtn, { color: theme.accent }]}>New puzzle instead</T>
-          </Pressable>
+          </JellyPressable>
         </View>
+        </PopIn>
       )}
 
       {props.status === 'playing' && puzzle && (
         <>
           <View style={[styles.glass, styles.modeRow, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-            <Pressable
+            <JellyPressable
               onPress={() => props.onMode('mark')}
               style={[
                 styles.modeBtn,
@@ -756,8 +787,8 @@ function GameScreen(props: {
               <T style={[styles.btnText, { color: props.mode === 'mark' ? theme.onAccent : theme.text }]}>
                 ✕ Mark
               </T>
-            </Pressable>
-            <Pressable
+            </JellyPressable>
+            <JellyPressable
               onPress={() => props.onMode('robot')}
               style={[
                 styles.modeBtn,
@@ -767,29 +798,29 @@ function GameScreen(props: {
               <T style={[styles.btnText, { color: props.mode === 'robot' ? theme.onAccent : theme.text }]}>
                 Place robot
               </T>
-            </Pressable>
+            </JellyPressable>
           </View>
           <T style={[styles.diffSub, { color: theme.muted, textAlign: 'center', marginTop: 6 }]}>
             Tap = mark ✕ · Double-tap = place robot · Tap a robot to pick it up
           </T>
           <View style={[styles.rowGap, { marginTop: 12 }]}>
-            <Pressable
+            <JellyPressable
               onPress={props.onUndo}
               disabled={!props.canUndo}
               style={[styles.glass, styles.thirdBtn, { backgroundColor: theme.surface, borderColor: theme.border, opacity: props.canUndo ? 1 : 0.45 }]}
             >
               <T style={[styles.btnText, { color: theme.text }]}>Undo</T>
-            </Pressable>
-            <Pressable onPress={props.onHint} style={[styles.glass, styles.thirdBtn, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+            </JellyPressable>
+            <JellyPressable onPress={props.onHint} style={[styles.glass, styles.thirdBtn, { backgroundColor: theme.surface, borderColor: theme.border }]}>
               <T style={[styles.btnText, { color: theme.text }]}>Hint</T>
-            </Pressable>
-            <Pressable onPress={props.onRestart} style={[styles.glass, styles.thirdBtn, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+            </JellyPressable>
+            <JellyPressable onPress={props.onRestart} style={[styles.glass, styles.thirdBtn, { backgroundColor: theme.surface, borderColor: theme.border }]}>
               <T style={[styles.btnText, { color: theme.text }]}>Restart</T>
-            </Pressable>
+            </JellyPressable>
           </View>
-          <Pressable onPress={props.onNew} style={{ marginTop: 14, alignSelf: 'center' }}>
+          <JellyPressable onPress={props.onNew} style={{ marginTop: 14, alignSelf: 'center' }}>
             <T style={[styles.headerBtn, { color: theme.accent }]}>Skip to a new puzzle</T>
-          </Pressable>
+          </JellyPressable>
         </>
       )}
     </ScrollView>
@@ -809,6 +840,7 @@ function HowToOverlay(props: { theme: Theme; onClose: () => void }) {
   ];
   return (
     <View style={styles.overlay}>
+      <PopIn style={{ width: '100%', maxWidth: 480 }}>
       <View style={[styles.glass, styles.overlayCard, { backgroundColor: theme.surfaceStrong, borderColor: theme.border }]}>
         <ScrollView showsVerticalScrollIndicator={false}>
           <View style={{ alignItems: 'center', marginBottom: 6 }}>
@@ -821,14 +853,15 @@ function HowToOverlay(props: { theme: Theme; onClose: () => void }) {
               <T style={[styles.diffSub, { color: theme.muted }]}>{body}</T>
             </View>
           ))}
-          <Pressable
+          <JellyPressable
             onPress={props.onClose}
             style={[styles.primaryBtn, { backgroundColor: theme.accent, marginTop: 20 }]}
           >
             <T style={[styles.btnText, { color: theme.onAccent }]}>Got it</T>
-          </Pressable>
+          </JellyPressable>
         </ScrollView>
       </View>
+      </PopIn>
     </View>
   );
 }
@@ -841,7 +874,7 @@ const styles = StyleSheet.create({
   heroRow: { flexDirection: 'row', alignItems: 'center', marginTop: 10, marginBottom: 4 },
   title: { fontSize: 40, fontWeight: '800', letterSpacing: 0.5 },
   tagline: { fontSize: 14.5, lineHeight: 20, marginTop: 2 },
-  glass: { borderWidth: 1, borderRadius: 22, padding: 16 },
+  glass: { borderWidth: 1, borderRadius: 26, padding: 16 },
   diffRow: { flexDirection: 'row', alignItems: 'center' },
   diffLabel: { fontSize: 20, fontWeight: '700' },
   diffSub: { fontSize: 13.5, lineHeight: 18 },
@@ -873,12 +906,12 @@ const styles = StyleSheet.create({
   hudItem: { flex: 1, alignItems: 'center' },
   hudLabel: { fontSize: 10.5, fontWeight: '700', letterSpacing: 1.2 },
   hudValue: { fontSize: 18, fontWeight: '800', marginTop: 2 },
-  boardFrame: { borderWidth: 1, borderRadius: 24, padding: 7, alignItems: 'center' },
+  boardFrame: { borderWidth: 1, borderRadius: 28, padding: 7, alignItems: 'center' },
   banner: { width: '100%', marginTop: 12, paddingVertical: 12 },
   bannerText: { fontSize: 14, lineHeight: 19, textAlign: 'center' },
   resultCard: { width: '100%', marginTop: 14, alignItems: 'center', gap: 8 },
   resultTitle: { fontSize: 24, fontWeight: '800' },
-  primaryBtn: { flex: 1, borderRadius: 22, paddingVertical: 14, alignItems: 'center' },
+  primaryBtn: { flex: 1, borderRadius: 999, paddingVertical: 14, alignItems: 'center' },
   modeRow: { flexDirection: 'row', width: '100%', padding: 6, marginTop: 14, borderRadius: 999 },
   modeBtn: { flex: 1, alignItems: 'center', paddingVertical: 11, borderRadius: 999 },
   overlay: {
