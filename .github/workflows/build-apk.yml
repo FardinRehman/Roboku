@@ -1,0 +1,170 @@
+name: Build Roboku APK
+
+# Builds a direct-install (debug-signed) test APK, uploads it as a workflow
+# artifact, and also publishes it to the rolling "apk-v1.0.0" GitHub Release
+# so it can be downloaded directly on a phone.
+#
+# Note: binary files (icon PNGs, android/ native project, gradle wrapper jar)
+# are generated in CI because they cannot be pushed through the Muse GitHub
+# connector (UTF-8 text only). Source of truth is App.tsx + src/ + app.json.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'App.tsx'
+      - 'src/**'
+      - 'scripts/**'
+      - 'app.json'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/build-apk.yml'
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Engine tests (unique-solution proof)
+        run: npm test
+
+      - name: Generate app icons (original robot art)
+        run: python3 scripts/generate-icons.py
+
+      - name: Generate native Android project
+        run: npx expo prebuild --platform android --no-install
+
+      # Stable test signing: if the ANDROID_DEBUG_KEYSTORE_B64 secret is set
+      # (base64 of a debug.keystore generated once), every build is signed
+      # with the same certificate and installs update in place. Without it, a
+      # fresh keystore is generated per run and users must uninstall the old
+      # app before installing a new version.
+      - name: Restore or generate debug keystore (test signing)
+        env:
+          ANDROID_DEBUG_KEYSTORE_B64: ${{ secrets.ANDROID_DEBUG_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$ANDROID_DEBUG_KEYSTORE_B64" ]; then
+            echo "$ANDROID_DEBUG_KEYSTORE_B64" | base64 -d > android/app/debug.keystore
+            echo "Using stable debug keystore from secret"
+          else
+            keytool -genkeypair -v -keystore android/app/debug.keystore \
+              -storepass android -alias androiddebugkey -keypass android \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+            echo "No keystore secret set — generated a one-off debug keystore"
+          fi
+
+      - name: Build release APK (debug-signed test build)
+        working-directory: android
+        run: ./gradlew assembleRelease --console=plain
+
+      - name: Stage APK with checksum
+        run: |
+          mkdir -p dist-apk
+          cp android/app/build/outputs/apk/release/app-release.apk dist-apk/roboku.apk
+          cd dist-apk && sha256sum roboku.apk > roboku.apk.sha256 && ls -la && cat roboku.apk.sha256
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: roboku-apk
+          path: dist-apk/
+
+      - name: Publish APK to rolling release (direct phone download)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create apk-v1.0.0 dist-apk/roboku.apk dist-apk/roboku.apk.sha256 \
+            --title "Roboku APK v1.0.0" \
+            --notes "Debug-signed test APK (com.tajlabs.roboku). Download roboku.apk and install; allow install from browser/file manager when Android asks." \
+          || gh release upload apk-v1.0.0 dist-apk/roboku.apk dist-apk/roboku.apk.sha256 --clobber
+
+  deploy-web:
+    # PWA-style web version for iPhone Safari (Add to Home Screen) and any
+    # browser. Published to GitHub Pages: https://fardinrehman.github.io/Roboku/
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Generate icons
+        run: python3 scripts/generate-icons.py
+
+      - name: Set web base URL for GitHub Pages project site
+        run: |
+          node -e "const fs=require('fs');const d=JSON.parse(fs.readFileSync('app.json'));d.expo.experiments={baseUrl:'/Roboku'};fs.writeFileSync('app.json',JSON.stringify(d,null,2))"
+
+      - name: Export web build
+        run: npx expo export --platform web --output-dir dist-web
+
+      - name: Add PWA manifest and iOS home-screen meta
+        run: |
+          cp public/manifest.json dist-web/manifest.json
+          cp public/icon.png dist-web/icon.png
+          sed -i 's#"/icon.png"#"/Roboku/icon.png"#; s#"start_url": "/"#"start_url": "/Roboku/"#; s#"scope": "/"#"scope": "/Roboku/"#' dist-web/manifest.json
+          python3 - <<'PYEOF'
+          p = 'dist-web/index.html'
+          s = open(p).read()
+          tags = ('<link rel="manifest" href="/Roboku/manifest.json"/>'
+                  '<link rel="apple-touch-icon" href="/Roboku/icon.png"/>'
+                  '<meta name="apple-mobile-web-app-capable" content="yes"/>'
+                  '<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>'
+                  '<meta name="apple-mobile-web-app-title" content="Roboku"/>'
+                  '<meta name="theme-color" content="#1E1B4B"/>')
+          open(p, 'w').write(s.replace('</head>', tags + '</head>'))
+          print('PWA tags injected')
+          PYEOF
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+        with:
+          enablement: true
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist-web
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
